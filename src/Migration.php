@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Braesident\DbMigration;
 
+use Closure;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use PDO;
@@ -13,11 +14,26 @@ class Migration
   private $description;
   private ?array $dialectContext = null;
 
+  private ?Closure $renderer = null;
+
   /**
    * Creates a migration base instance.
    */
-  public function __construct(private PDO $pdo, private ?DateTimeImmutable $executed = null)
+  public function __construct(private PDO $pdo, private ?DateTimeImmutable $executed = null, ?callable $renderer = null)
   {
+    $this->setRenderer($renderer);
+  }
+
+  /**
+   * Configures an optional SQL renderer without depending on its package.
+   *
+   * @param null|callable(string|array|object): (string|array|null) $renderer
+   */
+  public function setRenderer(?callable $renderer): self
+  {
+    $this->renderer = null === $renderer ? null : Closure::fromCallable($renderer);
+
+    return $this;
   }
 
   /**
@@ -49,6 +65,12 @@ class Migration
    */
   public function execute(string|array|object $query): void
   {
+    if (null !== $this->renderer) {
+      $this->executeRendered(($this->renderer)($query));
+
+      return;
+    }
+
     $resolved = $this->resolveQuery($query);
 
     if (null === $resolved) {
@@ -69,6 +91,31 @@ class Migration
     }
 
     $this->pdo->query($sql);
+  }
+
+  /**
+   * Executes rendered statements once, without rendering their output again.
+   */
+  private function executeRendered(mixed $statements): void
+  {
+    if (null === $statements) {
+      return;
+    }
+    if (\is_array($statements) && $this->isList($statements)) {
+      foreach ($statements as $statement) {
+        $this->executeRendered($statement);
+      }
+
+      return;
+    }
+    if ( ! \is_string($statements)) {
+      throw new InvalidArgumentException('SQL-Renderer muss SQL-Strings, Statement-Listen oder null zurückgeben.');
+    }
+
+    $sql = trim($statements);
+    if ('' !== $sql) {
+      $this->pdo->query($sql);
+    }
   }
 
   private function resolveQuery(string|array|object $query): string|array|null

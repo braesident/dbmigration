@@ -1,0 +1,20 @@
+{
+  "$schema": "test.schema.json",
+  "up": [
+    {
+      "builder": {
+        "create_table": {
+          "table": "myTable",
+          "schema": "dbo",
+          "columns": []
+        }
+      }
+    },
+    {
+      "dialects": {
+        "b": "r"
+      }
+    }
+  ],
+  "down": {}
+}

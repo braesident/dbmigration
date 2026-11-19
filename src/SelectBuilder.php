@@ -7,6 +7,10 @@ namespace Braesident\DbMigration;
 use InvalidArgumentException;
 use stdClass;
 
+/**
+ * @deprecated 1.1.0 Wird in Version 2.0.0 entfernt. Verwende Braesident\DialectSql\SelectBuilder.
+ * @see \Braesident\DialectSql\SelectBuilder
+ */
 final class SelectBuilder
 {
   private array $context;

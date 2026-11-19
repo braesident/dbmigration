@@ -38,7 +38,10 @@ try {
   switch ($type) {
     case 'mysql':
 
-      $db = JPdo::mysql('localhost', 'migration_test', 'user', 'pw123');
+      // $db = JPdo::mysql('localhost', 'migration_test', 'user', 'pw123');
+
+      $db = JPdo::mysql('localhost', 'migration_test', 'sebastian', 'Socke1-sql');
+      // php -f test/migrate.php type=mysql format=php t=+1
 
       break;
 
@@ -49,7 +52,10 @@ try {
         exit('set (p)assword param for sqlsrv');
       }
 
-      $db = JPdo::sqlsrv('ip,port\\instance', 'migration_test', 'user', $_GET['p']);
+      // $db = JPdo::sqlsrv('ip,port\\instance', 'migration_test', 'user', $_GET['p']);
+
+      $db = JPdo::sqlsrv('5.180.255.240,10365\\CRMCIN', 'crm_migration_test', 'sa', $_GET['p']);
+      // php -f test/migrate.php type=sqlsrv format=php t=-10 p=j3Bq4Wg076H7G4fkcnZp
 
       break;
   }
@@ -57,6 +63,7 @@ try {
   if ('php' === $format) {
     $mm = new MigrationManager($db, __DIR__.'/php_migrations', 'test\\php');
   } elseif ('json' === $format) {
+    // $mm = new MigrationManager($db, __DIR__.'/../dev_run', 'test\\json');
     $mm = new MigrationManager($db, __DIR__.'/json_migrations', 'test\\json');
   } elseif ('mix' === $format) {
     $mm = new MigrationManager($db, __DIR__.'/mix_migrations', 'test\\mix');

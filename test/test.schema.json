@@ -1,0 +1,321 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "test.schema.json",
+  "title": "DbMigration JSON",
+  "description": "Schema für Migrationen (up/down) mit Builder-Definitionen oder direkten Dialekt-SQLs (mysql/sqlsrv).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {},
+    "up": {
+      "$ref": "#/$defs/steps",
+      "minItems": 1
+    },
+    "down": {}
+  },
+  "required": [
+    "up",
+    "down"
+  ],
+  "$defs": {
+    "steps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    },
+    "step": {
+      "additionalProperties": false,
+      "properties": {
+        "builder": {
+          "$ref": "#/$defs/builderStep"
+        },
+        "dialects": {
+          "$ref": "#/$defs/dialectStep"
+        }
+      },
+      "minProperties": 1,
+      "maxProperties": 1,
+      "oneOf": [
+        {
+          "required": [
+            "builder"
+          ]
+        },
+        {
+          "required": [
+            "dialects"
+          ]
+        }
+      ]
+    },
+    "builderStep": {
+      "properties": {
+        "create_table": {
+          "$ref": "#/$defs/createTableDefinition"
+        }
+      }
+    },
+    "dialectStep": {
+      "properties": {
+        "b": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "b"
+      ]
+    },
+    "createTableDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "table": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ifNotExists": {
+          "type": "boolean"
+        },
+        "columns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/column"
+          }
+        },
+        "primaryKey": {
+          "$ref": "#/$defs/columnList"
+        },
+        "unique": {
+          "$ref": "#/$defs/uniqueList"
+        },
+        "indexes": {
+          "$ref": "#/$defs/indexList"
+        },
+        "foreignKeys": {
+          "$ref": "#/$defs/foreignKeyList"
+        },
+        "checks": {
+          "$ref": "#/$defs/checkList"
+        }
+      },
+      "required": [
+        "table",
+        "columns"
+      ]
+    },
+    "checkDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "expression"
+      ]
+    },
+    "checkList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/checkDefinition"
+      }
+    },
+    "column": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^((tiny|small|big)?int|boolean|(long|medium)?text|string|(tiny|medium|long)?blob|json|datetime|timestamp|date|decimal){1}$"
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "precision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "scale": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nullable": {
+          "type": "boolean"
+        },
+        "default": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "onUpdate": {
+          "type": "string"
+        },
+        "unsigned": {
+          "type": "boolean"
+        },
+        "autoIncrement": {
+          "type": "boolean"
+        },
+        "identity": {
+          "type": "boolean"
+        },
+        "enum": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "raw": {
+          "$ref": "#/$defs/sqlString"
+        },
+        "mysql": {
+          "$ref": "#/$defs/sqlString"
+        },
+        "sqlsrv": {
+          "$ref": "#/$defs/sqlString"
+        },
+        "comment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ]
+    },
+    "columnList": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "fkAction": {
+      "type": "string",
+      "minLength": 1
+    },
+    "foreignKeyDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "$ref": "#/$defs/columnList"
+        },
+        "refTable": {
+          "type": "string",
+          "minLength": 1
+        },
+        "refColumns": {
+          "$ref": "#/$defs/columnList"
+        },
+        "onDelete": {
+          "$ref": "#/$defs/fkAction"
+        },
+        "onUpdate": {
+          "$ref": "#/$defs/fkAction"
+        }
+      },
+      "required": [
+        "columns",
+        "refTable",
+        "refColumns"
+      ]
+    },
+    "foreignKeyList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/foreignKeyDefinition"
+      }
+    },
+    "indexDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "$ref": "#/$defs/columnList"
+        }
+      },
+      "required": [
+        "columns"
+      ]
+    },
+    "indexList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/indexDefinition"
+      }
+    },
+    "sqlString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "uniqueDefinition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "columns": {
+          "$ref": "#/$defs/columnList"
+        }
+      },
+      "required": [
+        "columns"
+      ]
+    },
+    "uniqueList": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/columnList"
+          },
+          {
+            "$ref": "#/$defs/uniqueDefinition"
+          }
+        ]
+      }
+    }
+  }
+}

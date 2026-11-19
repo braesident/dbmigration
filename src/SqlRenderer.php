@@ -8,6 +8,10 @@ use InvalidArgumentException;
 use PDO;
 use stdClass;
 
+/**
+ * @deprecated 1.1.0 Wird in Version 2.0.0 entfernt. Verwende Braesident\DialectSql\SqlRenderer.
+ * @see \Braesident\DialectSql\SqlRenderer
+ */
 final class SqlRenderer
 {
   private ?array $dialectContext = null;

@@ -16,9 +16,9 @@ final class JsonMigration extends Migration implements iMigration
   /**
    * Creates a JSON-backed migration instance.
    */
-  public function __construct(PDO $pdo, int $id, ?DateTimeImmutable $executed = null, ?string $migrationNamespace = null)
+  public function __construct(PDO $pdo, int $id, ?DateTimeImmutable $executed = null, ?string $migrationNamespace = null, ?callable $renderer = null)
   {
-    parent::__construct($pdo, $executed);
+    parent::__construct($pdo, $executed, $renderer);
     $this->id   = $id;
     $namespace  = trim($migrationNamespace ?? 'Braesident\\migrations', '\\');
     $this->name = $namespace.'\\Migration'.str_pad((string) $id, 14, '0', \STR_PAD_LEFT);

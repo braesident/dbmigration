@@ -24,5 +24,11 @@
     "psr-4": {
       "Braesident\\DbMigration\\": "src/"
     }
+  },
+  "suggest": {
+    "braesident/dialectsql": "Optionaler SQL-Renderer; ersetzt die veralteten Builder ab DbMigration 2.0.0."
+  },
+  "scripts": {
+    "test": "@php test/renderer.php"
   }
 }

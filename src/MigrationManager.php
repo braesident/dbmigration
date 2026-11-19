@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Braesident\DbMigration;
 
+use Closure;
 use DateTimeImmutable;
 use DirectoryIterator;
 use Exception;
@@ -32,6 +33,8 @@ final class MigrationManager
 
   private MigrationHelper $helper;
 
+  private ?Closure $renderer = null;
+
   /**
    * Creates a migration manager bound to a PDO connection.
    */
@@ -41,13 +44,31 @@ final class MigrationManager
     ?string $migrationNamespace = null,
     ?string $migrationInterface = null,
     ?string $jsonMigrationClass = null,
-    private ?string $schema = null
+    private ?string $schema = null,
+    ?callable $renderer = null
   ) {
     $this->path               = $this->normalizePath($path ?? \dirname(__DIR__, 1).'/migrations/');
     $this->migrationNamespace = trim($migrationNamespace ?? 'Braesident\\migrations', '\\');
     $this->migrationInterface = $migrationInterface ?? 'Braesident\DbMigration\iMigration';
     $this->jsonMigrationClass = $jsonMigrationClass ?? 'Braesident\DbMigration\JsonMigration';
     $this->helper             = new MigrationHelper($this->path, $pdo, $this->migrationNamespace);
+    $this->setRenderer($renderer);
+  }
+
+  /**
+   * Applies an optional SQL renderer to current and subsequently loaded migrations.
+   *
+   * @param null|callable(string|array|object): (string|array|null) $renderer
+   */
+  public function setRenderer(?callable $renderer): self
+  {
+    $resolved = null === $renderer ? null : Closure::fromCallable($renderer);
+    foreach ($this->migrations as $migration) {
+      $this->configureRenderer($migration, $resolved);
+    }
+    $this->renderer = $resolved;
+
+    return $this;
   }
 
   /**
@@ -334,9 +355,26 @@ final class MigrationManager
    */
   public function setMigrations(array $migrations): self
   {
+    if (null !== $this->renderer) {
+      foreach ($migrations as $migration) {
+        $this->configureRenderer($migration, $this->renderer);
+      }
+    }
     $this->migrations = $migrations;
 
     return $this;
+  }
+
+  private function configureRenderer(object $migration, ?Closure $renderer): void
+  {
+    if (is_callable([$migration, 'setRenderer'])) {
+      $migration->setRenderer($renderer);
+
+      return;
+    }
+    if (null !== $renderer) {
+      throw new InvalidArgumentException('Ein externer SQL-Renderer erfordert setRenderer() an der Migration '.\get_class($migration).'.');
+    }
   }
 
   private function executeMigration(IMigration $migration, string $direction = IMigration::UP): void

@@ -1,5 +1,10 @@
 # DbMigration - Actions Overview
 
+> Übergang ab der vorgesehenen Version **1.1.0**: `SqlBuilder`, `SelectBuilder`, `WhereBuilder` und `SqlRenderer` in diesem Namespace sind deprecated und werden in **DbMigration 2.0.0** entfernt. Nachfolger ist `braesident/dialectsql` mit `Braesident\DialectSql`. Die eigentlichen Migrationsklassen und das JSON-Format bleiben bestehen. Details und die optionale Renderer-Anbindung stehen in [UPGRADING.md](UPGRADING.md).
+
+Die nachfolgenden Beispiele mit dem bisherigen Namespace bleiben für 1.x gültig. Die neuen Pakete sind lokal vorbereitet und noch nicht veröffentlicht.
+
+
 Dieses Composer-Package unterstützt Migrationen als PHP-Klassen und JSON-Definitionen.
 Die JSON-Variante nutzt einen Builder (SqlBuilder) und kann Dialekt-SQL für mysql/sqlsrv erzeugen.
 

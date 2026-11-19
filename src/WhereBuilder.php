@@ -8,6 +8,8 @@ use InvalidArgumentException;
 
 /**
  * Builds WHERE conditions and parameter bindings for SQL ASTs.
+ * @deprecated 1.1.0 Wird in Version 2.0.0 entfernt. Verwende Braesident\DialectSql\WhereBuilder.
+ * @see \Braesident\DialectSql\WhereBuilder
  */
 final class WhereBuilder
 {
