@@ -29,6 +29,12 @@
     "braesident/dialectsql": "Optionaler SQL-Renderer; ersetzt die veralteten Builder ab DbMigration 2.0.0."
   },
   "scripts": {
-    "test": "@php test/renderer.php"
+    "test": [
+      "@php test/renderer.php",
+      "@php test/postgresql.php"
+    ],
+    "test:renderer:pgsql": "@php test/postgresql-renderer.php --require-renderer",
+    "test:integration": "@php test/postgresql-integration.php",
+    "test:integration:pgsql": "@php test/postgresql-integration.php --require-server --require-renderer"
   }
 }

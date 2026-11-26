@@ -35,6 +35,8 @@ final class MigrationManager
 
   private ?Closure $renderer = null;
 
+  private ?string $postgreSqlSchema = null;
+
   /**
    * Creates a migration manager bound to a PDO connection.
    */
@@ -82,12 +84,13 @@ final class MigrationManager
       return 0;
     }
 
-    $table = $this->getDbMigrationTable();
+    $table    = $this->getDbMigrationTable();
+    $idColumn = $this->getMigrationColumn('kMigration');
 
     $stmt = $this->pdo->prepare(
-      'SELECT kMigration
+      'SELECT '.$idColumn.'
       FROM '.$table.'
-      ORDER BY kMigration DESC'
+      ORDER BY '.$idColumn.' DESC'
     );
 
     $stmt->execute();
@@ -111,7 +114,7 @@ final class MigrationManager
       $table                    = $this->getDbMigrationTable();
       $stmt                     = $this->pdo->prepare('SELECT *
         FROM '.$table.'
-        ORDER BY kMigration ASC');
+        ORDER BY '.$this->getMigrationColumn('kMigration').' ASC');
       $stmt->execute();
       $set = $stmt->fetchAll(PDO::FETCH_OBJ);
       foreach ($set as $k => $m) {
@@ -209,6 +212,17 @@ final class MigrationManager
    */
   public function isDbMigrationsInstalled(): bool
   {
+    if ('pgsql' === $this->getDialect()) {
+      $stmt = $this->pdo->prepare("SELECT 1
+        FROM information_schema.tables
+        WHERE table_schema = :schema
+          AND table_name = 'dbmigration'
+          AND table_type = 'BASE TABLE'");
+      $stmt->execute([':schema' => $this->getPostgreSqlSchema()]);
+
+      return (bool) $stmt->fetchColumn();
+    }
+
     if ($this->isSqlServer()) {
       $stmt = $this->pdo->prepare("SELECT 1
         FROM INFORMATION_SCHEMA.TABLES
@@ -388,11 +402,12 @@ final class MigrationManager
       if ( ! $this->executeJsonMigration($migration, $direction)) {
         $migration->{$direction}();
       }
+      // Record the migration in the same transaction whenever DDL is transactional.
+      $this->migrated($migration, $direction, $start);
       if ($this->pdo->inTransaction()) {
         // Transaction may be committed by DDL in migration
         $this->pdo->commit();
       }
-      $this->migrated($migration, $direction, $start);
     } catch (Exception $e) {
       if ($this->pdo->inTransaction()) {
         $this->pdo->rollback();
@@ -410,7 +425,9 @@ final class MigrationManager
       $data->dExecuted  = $executed->format('Y-m-d H:i:s');
 
       $table = $this->getDbMigrationTable();
-      $stmt  = $this->pdo->prepare('INSERT INTO '.$table.' (kMigration, dExecuted) VALUES (:kMigration, :dExecuted)');
+      $stmt  = $this->pdo->prepare('INSERT INTO '.$table.' ('
+        .$this->getMigrationColumn('kMigration').', '.$this->getMigrationColumn('dExecuted')
+        .') VALUES (:kMigration, :dExecuted)');
       $stmt->execute([
         ':kMigration' => $migration->getId(),
         ':dExecuted'  => $executed->format('Y-m-d H:i:s')
@@ -420,7 +437,7 @@ final class MigrationManager
     }
 
     $table = $this->getDbMigrationTable();
-    $stmt  = $this->pdo->prepare('DELETE FROM '.$table.' WHERE kMigration = :kMigration');
+    $stmt  = $this->pdo->prepare('DELETE FROM '.$table.' WHERE '.$this->getMigrationColumn('kMigration').' = :kMigration');
     $stmt->execute([
       ':kMigration' => $migration->getId(),
     ]);
@@ -451,11 +468,43 @@ final class MigrationManager
 
   private function getDbMigrationTable(): string
   {
+    if ('pgsql' === $this->getDialect()) {
+      return $this->quotePostgreSqlIdentifier($this->getPostgreSqlSchema()).'."dbmigration"';
+    }
     if ($this->isSqlServer()) {
       return '[dbo].[dbmigration]';
     }
 
     return 'dbmigration';
+  }
+
+  private function getMigrationColumn(string $name): string
+  {
+    return 'pgsql' === $this->getDialect() ? $this->quotePostgreSqlIdentifier($name) : $name;
+  }
+
+  private function getPostgreSqlSchema(): string
+  {
+    if (null !== $this->postgreSqlSchema) {
+      return $this->postgreSqlSchema;
+    }
+
+    $schema = $this->schema;
+    if (null === $schema || '' === $schema) {
+      $stmt   = $this->pdo->query('SELECT current_schema()');
+      $schema = $stmt ? $stmt->fetchColumn() : null;
+    }
+    if ( ! \is_string($schema) || '' === $schema || str_contains($schema, "\0")) {
+      throw new InvalidArgumentException('PostgreSQL-Schema ist nicht verfügbar. Ein bestehendes Schema über schema oder search_path auswählen.');
+    }
+
+    // Keep bookkeeping in one schema even if a migration changes search_path.
+    return $this->postgreSqlSchema = $schema;
+  }
+
+  private function quotePostgreSqlIdentifier(string $name): string
+  {
+    return '"'.str_replace('"', '""', $name).'"';
   }
 
   private function normalizePath(string $path): string
@@ -466,6 +515,15 @@ final class MigrationManager
   private function ensureDbMigrationTable(): void
   {
     if ($this->isDbMigrationsInstalled()) {
+      return;
+    }
+
+    if ('pgsql' === $this->getDialect()) {
+      $this->executeSql('CREATE TABLE IF NOT EXISTS '.$this->getDbMigrationTable().' (
+        "kMigration" BIGINT NOT NULL PRIMARY KEY,
+        "dExecuted" TIMESTAMP(0) WITHOUT TIME ZONE NOT NULL
+      )');
+
       return;
     }
 
@@ -496,6 +554,9 @@ final class MigrationManager
   {
     if ($this->pdo instanceof PDO) {
       $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+      if ('pgsql' === $driver) {
+        return 'pgsql';
+      }
       if (\in_array($driver, ['sqlsrv', 'dblib', 'mssql'], true)) {
         return 'sqlsrv';
       }

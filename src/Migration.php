@@ -156,6 +156,9 @@ class Migration
     }
 
     if (isset($normalized['builder']) || isset($normalized['definition']) || isset($normalized['type'])) {
+      if ('pgsql' === $this->getDialect()) {
+        throw new InvalidArgumentException('PostgreSQL-Builder-Definitionen benötigen einen externen SQL-Renderer, z. B. Braesident\\DialectSql\\SqlRenderer::renderAll().');
+      }
       $builder = $normalized['builder'] ?? 'sql';
       if (\is_string($builder)) {
         $builder = mb_strtolower($builder);
@@ -175,7 +178,8 @@ class Migration
     $dialect    = $this->getDialect();
     $dialectMap = [
       'mysql'  => ['mysql', 'mariadb'],
-      'sqlsrv' => ['sqlsrv', 'sqlserver', 'mssql']
+      'sqlsrv' => ['sqlsrv', 'sqlserver', 'mssql'],
+      'pgsql'  => ['pgsql', 'postgres', 'postgresql']
     ];
 
     if (isset($dialectMap[$dialect])) {
@@ -201,6 +205,9 @@ class Migration
   {
     if ($this->pdo instanceof PDO) {
       $driver = (string) $this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+      if ('pgsql' === $driver) {
+        return 'pgsql';
+      }
       if (\in_array($driver, ['sqlsrv', 'dblib', 'mssql'], true)) {
         return 'sqlsrv';
       }
@@ -236,6 +243,9 @@ class Migration
     }
     if ('sqlsrv' === $dialect) {
       return \in_array('sqlsrv', $list, true);
+    }
+    if ('pgsql' === $dialect) {
+      return \in_array('pgsql', $list, true);
     }
     if ('mysql' === $dialect) {
       if (\in_array('mysql', $list, true)) {
@@ -284,6 +294,10 @@ class Migration
       }
       if (\in_array($token, ['sqlsrv', 'sqlserver', 'mssql'], true)) {
         $out[] = 'sqlsrv';
+        continue;
+      }
+      if (\in_array($token, ['pgsql', 'postgres', 'postgresql'], true)) {
+        $out[] = 'pgsql';
         continue;
       }
       if (\in_array($token, ['maria', 'mariadb'], true)) {

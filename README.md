@@ -1,12 +1,50 @@
 # DbMigration - Actions Overview
 
-> Übergang ab der vorgesehenen Version **1.1.0**: `SqlBuilder`, `SelectBuilder`, `WhereBuilder` und `SqlRenderer` in diesem Namespace sind deprecated und werden in **DbMigration 2.0.0** entfernt. Nachfolger ist `braesident/dialectsql` mit `Braesident\DialectSql`. Die eigentlichen Migrationsklassen und das JSON-Format bleiben bestehen. Details und die optionale Renderer-Anbindung stehen in [UPGRADING.md](UPGRADING.md).
+> Seit **1.1.0**: `SqlBuilder`, `SelectBuilder`, `WhereBuilder` und `SqlRenderer` in diesem Namespace sind deprecated und werden in **DbMigration 2.0.0** entfernt. Nachfolger ist `braesident/dialectsql` mit `Braesident\DialectSql`. Die eigentlichen Migrationsklassen und das JSON-Format bleiben bestehen. Details und die optionale Renderer-Anbindung stehen in [UPGRADING.md](UPGRADING.md).
 
-Die nachfolgenden Beispiele mit dem bisherigen Namespace bleiben für 1.x gültig. Die neuen Pakete sind lokal vorbereitet und noch nicht veröffentlicht.
+Die nachfolgenden Beispiele mit dem bisherigen Namespace bleiben für MySQL/SQL Server innerhalb von 1.x gültig. DialectSql und CipherPDO sind eigenständige Composer-Pakete.
 
 
 Dieses Composer-Package unterstützt Migrationen als PHP-Klassen und JSON-Definitionen.
 Die JSON-Variante nutzt einen Builder (SqlBuilder) und kann Dialekt-SQL für mysql/sqlsrv erzeugen.
+
+## PostgreSQL ab 1.2.0 (noch nicht veröffentlicht)
+
+Die interne Migrationsverwaltung erkennt den PDO-Treiber `pgsql` und verwendet eigene PostgreSQL-Abfragen. Auch Anlage, Lesen und Schreiben der Tabelle `dbmigration` benötigen keinen DialectSql-Renderer. Das behebt den MySQL-Fallback aus 1.1.0, der bei PostgreSQL unter anderem `SELECT DATABASE()` ausgeführt hat.
+
+```php
+use Braesident\DbMigration\MigrationManager;
+use Braesident\DialectSql\SqlRenderer;
+
+// $pdo ist eine bereits konfigurierte PDO- oder CipherPDO-Verbindung zu PostgreSQL.
+$renderer = new SqlRenderer($pdo);
+$manager = new MigrationManager(
+  $pdo,
+  __DIR__.'/migrations',
+  schema: 'public',
+  renderer: [$renderer, 'renderAll']
+);
+$manager->migrate();
+```
+
+Eine PostgreSQL-fähige Version von `braesident/dialectsql` verwenden. Der Renderer ist für PostgreSQL-Builder-Definitionen erforderlich; die veralteten eingebetteten Builder unterstützen diesen Dialekt nicht. Fertige SQL-Strings und Dialekt-Maps funktionieren dagegen auch ohne Renderer:
+
+```json
+{
+  "up": [{"pgsql": "CREATE TABLE example (id BIGINT PRIMARY KEY)"}],
+  "down": [{"postgresql": "DROP TABLE example"}]
+}
+```
+
+`pgsql`, `postgres` und `postgresql` sind in nativen Dialekt-Maps sowie `only`/`include`/`exclude` gleichwertig. Ohne `schema` wird das bestehende Schema aus `current_schema()` einmal pro Manager ermittelt. Ein späterer `search_path`-Wechsel verschiebt die Historie nicht. Ein leeres Ergebnis wird mit einer verständlichen Fehlermeldung abgelehnt. Schemas werden nicht automatisch angelegt; `schema` wählt ausschließlich das Schema der internen Migrationstabelle. Fachliche Tabellen definieren ihr Schema unabhängig davon in den SQL-Schritten beziehungsweise Builder-Definitionen.
+
+Schema-, Tabellen- und Historien-Spaltennamen werden für PostgreSQL gequotet; die Spalten heißen `"kMigration"` und `"dExecuted"`. Die Anwendung benötigt die Rechte zum Anlegen und Lesen/Schreiben der Migrationstabelle im ausgewählten Schema. DML-/DDL-Schritte und Historieneintrag teilen eine Transaktion, soweit die Datenbank dies unterstützt; MySQL kann DDL weiterhin implizit committen.
+
+Eine Veröffentlichung von 1.2.0 steht noch aus. Ein Composer-Update auf die weiterhin veröffentlichte 1.1.0 enthält diese Korrektur nicht. Für Composer-Constraints `^1.0` ist die spätere 1.2.0 zulässig.
+
+## Tests
+
+`composer test` prüft Renderer und PostgreSQL-Verwaltung serverfrei. Die PostgreSQL-Verwaltung verwendet dafür ein SQLite-gestütztes PDO-Testdouble; dies ist kein Nachweis eines echten PostgreSQL-Laufs. `composer test:renderer:pgsql` prüft zusätzlich den tatsächlichen optionalen DialectSql-Renderer. Die Einrichtung und der gesonderte Servertest stehen in [test/README.md](test/README.md).
 
 ## JSON-Format (Kurzübersicht)
 
